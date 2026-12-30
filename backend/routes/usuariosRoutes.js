@@ -7,7 +7,6 @@ import {
     perfil,
     cerrarSesion,
     cambiarClave,
-    exigirClaveDefinitiva,
     soloAdmin,
     listarUsuarios,
     crearUsuario,
@@ -26,7 +25,7 @@ router.get('/perfil', perfil);
 router.post('/logout', cerrarSesion);
 router.put('/password', cambiarClave);
 
-router.use(exigirClaveDefinitiva, soloAdmin);
+router.use(soloAdmin);
 router.get('/', listarUsuarios);
 router.post('/', crearUsuario);
 router.patch('/:id/estado', cambiarEstado);

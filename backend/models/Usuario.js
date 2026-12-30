@@ -8,7 +8,7 @@ const Usuario = db.define('usuarios_facturacion', {
     password: { type: DataTypes.STRING(60), allowNull: false },
     rol: { type: DataTypes.ENUM('admin', 'usuario'), allowNull: false, defaultValue: 'usuario' },
     activo: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
-    temporal: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+    temporal: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     sesion: { type: DataTypes.STRING(64), unique: true },
     recuperacion: { type: DataTypes.STRING(64), unique: true },
     recuperacion_vence: { type: DataTypes.BIGINT },

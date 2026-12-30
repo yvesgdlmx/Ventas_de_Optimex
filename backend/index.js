@@ -2,7 +2,7 @@ import 'dotenv/config';
 import db from './config/db.js';
 import express from 'express';
 import cors from 'cors';
-import { verificarSesion, exigirClaveDefinitiva } from './controllers/usuariosController.js';
+import { verificarSesion } from './controllers/usuariosController.js';
 import usuariosRoutes from './routes/usuariosRoutes.js';
 import enviosRoutes from './routes/enviosRoutes.js';
 import ordersRoutes from './routes/ordersRoutes.js';
@@ -23,7 +23,7 @@ app.use('/api', (req, res, next) => {
 });
 app.use(express.json());
 app.use('/api/usuarios', usuariosRoutes);
-app.use('/api', verificarSesion, exigirClaveDefinitiva);
+app.use('/api', verificarSesion);
 app.use('/api/envios', enviosRoutes);
 app.use('/api/orders', ordersRoutes);
 app.use('/api/orders', mermCostRoutes);

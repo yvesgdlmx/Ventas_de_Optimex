@@ -7,17 +7,24 @@ import Usuario from '../models/Usuario.js';
 
 const cookie = 'satx_facturacion';
 const duracion = 8 * 60 * 60 * 1000;
-const opciones = () => ({
-    httpOnly: true, sameSite: 'strict', path: '/api',
-    secure: process.env.NODE_ENV === 'production' || process.env.FRONTEND_URL.startsWith('https:')
-});
+const opciones = () => {
+    const frontend = new URL(process.env.FRONTEND_URL);
+    // Los subdominios públicos de Railway se consideran sitios independientes.
+    const railway = frontend.protocol === 'https:' && frontend.hostname.endsWith('.up.railway.app');
+    return {
+        httpOnly: true, path: '/api',
+        secure: process.env.NODE_ENV === 'production' || frontend.protocol === 'https:',
+        sameSite: railway ? 'none' : 'strict',
+        partitioned: railway
+    };
+};
 const huella = valor => createHash('sha256').update(valor).digest('hex');
 const nuevaSesion = () => {
     const token = randomBytes(32).toString('hex');
     return { token, sesion: huella(token), vence: Date.now() + duracion };
 };
-const publicar = ({ id, nombre, correo, rol, temporal, activo }) =>
-    ({ id, nombre, correo, rol, temporal, activo });
+const publicar = ({ id, nombre, correo, rol, activo }) =>
+    ({ id, nombre, correo, rol, activo });
 const validarClave = clave => typeof clave === 'string' && clave.trim().length >= 12 &&
     Buffer.byteLength(clave) <= 72 && !clave.includes('\0');
 const requisito = 'Usa al menos 12 caracteres y un máximo de 72 bytes.';
@@ -53,7 +60,8 @@ const iniciarSesion = async (req, res) => {
         if (!correoValido(correo) || typeof clave !== 'string' || Buffer.byteLength(clave) > 72) {
             return res.status(401).json({ message: mensaje });
         }
-        const cuenta = await Usuario.unscoped().findOne({ where: { correo, activo: true }, logging: false });
+        // Las claves provisionales antiguas no deben convertirse en accesos permanentes.
+        const cuenta = await Usuario.unscoped().findOne({ where: { correo, activo: true, temporal: false }, logging: false });
         const coincide = await bcrypt.compare(clave, cuenta?.password ?? await claveInexistente);
         if (!cuenta || cuenta.correo !== correo || !coincide) {
             return res.status(401).json({ message: mensaje });
@@ -177,7 +185,7 @@ const verificarSesion = async (req, res, next) => {
         req.sesion = huella(token);
         req.cuenta = await Usuario.findOne({
             attributes: { include: ['vence'] },
-            where: { sesion: req.sesion, activo: true, vence: { [Op.gt]: Date.now() } }, logging: false
+            where: { sesion: req.sesion, activo: true, temporal: false, vence: { [Op.gt]: Date.now() } }, logging: false
         });
         if (!req.cuenta) {
             return res.status(401).json({ message: mensaje });
@@ -187,13 +195,6 @@ const verificarSesion = async (req, res, next) => {
         console.error('Error al verificar la sesión', error.name);
         res.status(500).json({ message: 'Error al verificar la sesión.' });
     }
-}
-
-const exigirClaveDefinitiva = (req, res, next) => {
-    if (req.cuenta.temporal) {
-        return res.status(403).json({ message: 'Cambia tu contraseña temporal.' });
-    }
-    next();
 }
 
 const soloAdmin = (req, res, next) => {
@@ -238,7 +239,7 @@ const cambiarClave = async (req, res) => {
         if (!cambios) {
             return res.status(401).json({ message: 'Vuelve a iniciar sesión.' });
         }
-        res.cookie(cookie, token, { ...opciones(), maxAge: duracion }).json({ ...publicar(cuenta), temporal: false, vence });
+        res.cookie(cookie, token, { ...opciones(), maxAge: duracion }).json({ ...publicar(cuenta), vence });
     } catch (error) {
         console.error('Error al cambiar la contraseña', error.name);
         res.status(500).json({ message: 'Error al cambiar la contraseña.' });
@@ -257,17 +258,17 @@ const listarUsuarios = async (req, res) => {
 
 const crearUsuario = async (req, res) => {
     try {
-        const { nombre, password, rol } = req.body ?? {};
+        const { nombre, password } = req.body ?? {};
         const correo = normalizar(req.body?.correo);
         if (typeof nombre !== 'string' || !nombre.trim() || nombre.trim().length > 100 ||
-            !correoValido(correo) || !['admin','usuario'].includes(rol)) {
-            return res.status(400).json({ message: 'Revisa el nombre, correo y rol.' });
+            !correoValido(correo)) {
+            return res.status(400).json({ message: 'Revisa el nombre y el correo.' });
         }
         if (!validarClave(password)) {
             return res.status(400).json({ message: requisito });
         }
         const cuenta = await Usuario.create({
-            nombre: nombre.trim(), correo, password: await bcrypt.hash(password, 12), rol
+            nombre: nombre.trim(), correo, password: await bcrypt.hash(password, 12), rol: 'usuario', temporal: false
         }, { logging: false });
         res.status(201).json(publicar(cuenta));
     } catch (error) {
@@ -304,7 +305,6 @@ export {
     solicitarRecuperacion,
     restablecerClave,
     verificarSesion,
-    exigirClaveDefinitiva,
     soloAdmin,
     perfil,
     cerrarSesion,
