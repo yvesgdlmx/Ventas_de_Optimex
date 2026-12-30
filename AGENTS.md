@@ -28,9 +28,9 @@ Aplica estas pautas en todo el repositorio. Antes de modificar un flujo, sigue u
 - Usa clienteAxios con credenciales. El origen de FRONTEND_URL debe coincidir con el de la interfaz. En producción usa HTTPS y NODE_ENV=production. Para el frontend HTTPS en *.up.railway.app usa la cookie HttpOnly con Secure, SameSite=None y Partitioned. Conserva la validación de Origin en la API.
 
 - El campo correo de Usuario corresponde a la columna usuario de usuarios_facturacion. Usa el correo en minúsculas para el acceso. Mantén el nombre del operador en los envíos sin publicar su correo.
-- Para recuperar contraseñas usa SMTP_HOST, SMTP_PORT (465 con TLS o 587 con STARTTLS), SMTP_USER (buzón completo) y SMTP_PASS del entorno del backend. El archivo backend/.env está rastreado por Git. Mantén SMTP_PASS fuera del repositorio, en el entorno del proceso. No uses variables de Vite para las credenciales.
+- Para recuperar contraseñas usa SMTP_HOST, SMTP_PORT (465 con TLS o 587 con STARTTLS), SMTP_USER (buzón completo) y SMTP_PASS del entorno del backend. Guarda SMTP_PASS en backend/.env local, excluido de Git, y en las variables de Railway en producción. No guardes claves en el Registro de Windows. No uses variables de Vite para las credenciales.
 - FRONTEND_URL debe apuntar a la aplicación accesible por los empleados mediante HTTPS. localhost sirve para las pruebas en el mismo equipo. Los enlaces de recuperación vencen en 20 minutos y se invalidan al cambiar la contraseña o el estado de la cuenta.
-- En Windows, desde backend, usa `npm run configurar-correo` y reinicia la API. La clave verificada se guarda cifrada para el usuario de Windows y se carga en SMTP_PASS si el proceso aún no tiene esa variable. El destinatario de los PDF se define con ENVIO_DESTINATARIO en backend/.env. Solo se pueden enviar reportes de envíos guardados al destinatario configurado.
+- ENVIO_DESTINATARIO acepta uno o varios correos separados por comas o punto y coma. Solo se pueden enviar PDF de envíos guardados a las direcciones configuradas en el backend. Para varios destinatarios usa copia oculta. La recuperación sigue siendo individual.
 
 ## Verificación
 

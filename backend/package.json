@@ -5,7 +5,6 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "configurar-correo": "powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ./configurarCorreo.ps1",
     "dev": "nodemon index.js",
     "start": "node index.js",
     "crear-admin": "node crearAdmin.js"

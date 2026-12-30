@@ -16,7 +16,7 @@ router.get('/charolas', obtenerCharolas);
 router.post('/trabajos', agregarTrabajo);
 router.delete('/:id/trabajos/:trabajo', retirarTrabajo);
 router.put('/:id/guia', asignarGuia);
-router.post('/:id/guardar', guardarEnvio);
+router.post('/guardar', guardarEnvio);
 router.post('/:id/correo', enviarEnvioPorCorreo);
 router.get('/', obtenerEnvios);
 router.get('/:id', obtenerEnvio);

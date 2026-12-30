@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import db from './config/db.js';
+import { importarEnviosAnteriores } from './models/FolioEnvio.js';
 import express from 'express';
 import cors from 'cors';
 import { verificarSesion } from './controllers/usuariosController.js';
@@ -41,6 +42,7 @@ app.use((error, req, res, next) => {
 try {
     await db.authenticate();
     await db.sync();
+    await importarEnviosAnteriores();
     const port = process.env.PORT || 4000;
     app.listen(port, () => console.log(`Servidor corriendo en el puerto ${port}`));
 } catch (error) {
