@@ -1,47 +1,49 @@
-import express from 'express';
-import dotenv from 'dotenv';
-import cors from'cors'
+import 'dotenv/config';
 import db from './config/db.js';
-import ordersRoutes from './routes/ordersRoutes.js'
-import mermCostRoutes from './routes/mermCostRoutes.js'
-import consumoMaterialRoutes from './routes/consumoMaterialRoutes.js'
+import express from 'express';
+import cors from 'cors';
+import { verificarSesion, exigirClaveDefinitiva } from './controllers/usuariosController.js';
+import usuariosRoutes from './routes/usuariosRoutes.js';
+import enviosRoutes from './routes/enviosRoutes.js';
+import ordersRoutes from './routes/ordersRoutes.js';
+import mermCostRoutes from './routes/mermCostRoutes.js';
+import consumoMaterialRoutes from './routes/consumoMaterialRoutes.js';
 
 const app = express();
-app.use(express.json());
+const origen = new URL(process.env.FRONTEND_URL).origin;
 
-dotenv.config();
-
-// Conexion a la base de datos 
-try {
-    await db.authenticate();
-    db.sync()
-    console.log('Conexion Correcta a la base de datos');
-} catch (error) {
-    console.log(error);
-}
-
-//Configurar CORS
-const whitelist = [process.env.FRONTEND_URL];
-
-const corsOptions = {
-  origin: function (origin, callback) {
-    if (whitelist.includes(origin)) {
-      // Puede consultar la API
-     callback(null, true);
-    } else {
-      // No esta permitido
-      callback(new Error("Error de Cors"));
+app.use(cors({ origin: origen, credentials: true }));
+app.use('/api', (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    const origin = req.get('Origin');
+    if (origin !== origen && (origin || !['GET', 'HEAD'].includes(req.method))) {
+        return res.status(403).json({ message: 'Origen no permitido.' });
     }
-  },
-};
+    next();
+});
+app.use(express.json());
+app.use('/api/usuarios', usuariosRoutes);
+app.use('/api', verificarSesion, exigirClaveDefinitiva);
+app.use('/api/envios', enviosRoutes);
+app.use('/api/orders', ordersRoutes);
+app.use('/api/orders', mermCostRoutes);
+app.use('/api/consumo-material', consumoMaterialRoutes);
 
-app.use(cors(corsOptions));
-
-const PORT = process.env.PORT || 4000;
-const servidor = app.listen(PORT, () => {
-  console.log(`Servidor corriendo en el puerto ${PORT}`);
+app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+    if (error.status === 400 || error.status === 413) {
+        return res.status(error.status).json({ message: 'Solicitud no válida.' });
+    }
+    console.error('Error en la API', error.name);
+    res.status(500).json({ message: 'No se pudo completar la operación.' });
 });
 
-app.use("/api/orders", ordersRoutes);
-app.use("/api/orders", mermCostRoutes);
-app.use("/api/consumo-material", consumoMaterialRoutes);
+try {
+    await db.authenticate();
+    await db.sync();
+    const port = process.env.PORT || 4000;
+    app.listen(port, () => console.log(`Servidor corriendo en el puerto ${port}`));
+} catch (error) {
+    console.error('No se pudo iniciar la API', error.name);
+    process.exitCode = 1;
+}

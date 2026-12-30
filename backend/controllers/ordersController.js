@@ -9,32 +9,29 @@ const obtenerRegistros = async (req, res) => {
 }
 
 const obtenerRegistrosPorMes = async (req, res) => {
-
-    const {ano, mes} = req.params;
-
-    
-    // Imprime los parámetros para verificar
-    console.log('Año:', ano);
-    console.log('Mes:', mes);
-
-    const registros = await Orders.findAll({
-        where: {
-            [Sequelize.Op.and]: [
-                {
-                    fecha: {
-                        [Sequelize.Op.and]: [
-                            Sequelize.where(Sequelize.fn('YEAR', Sequelize.col('ShipDate')), ano),
-                            Sequelize.where(Sequelize.fn('MONTH', Sequelize.col('ShipDate')), mes)
-                        ]
-                    }
-                }
-            ]
+    try {
+        const { ano, mes } = req.params;
+        if (!/^\d{4}$/.test(ano) || !/^(0?[1-9]|1[0-2])$/.test(mes)) {
+            return res.status(400).json({ message: 'Revisa el año y el mes.' });
         }
-    });
-
-    // Devuelve los registros encontrados
-    res.json(registros);
-    
+        const inicio = ano + '-' + mes.padStart(2, '0') + '-01';
+        const siguiente = Number(mes) === 12 ? (Number(ano) + 1) + '-01-01' :
+            ano + '-' + String(Number(mes) + 1).padStart(2, '0') + '-01';
+        const consulta = {
+            where: Sequelize.where(Sequelize.col('ShipDate'), {
+                [Op.gte]: inicio, [Op.lt]: siguiente
+            })
+        };
+        if (req.query.vista === 'facturas') {
+            consulta.attributes = ['ShipDate', 'Patient', 'LensPrice', 'CoatingsPrice', 'TintPrice', 'Poder', 'TAT', 'click_fee'];
+            consulta.raw = true;
+        }
+        const registros = await Orders.findAll(consulta);
+        res.json(registros);
+    } catch (error) {
+        console.error('Error al consultar el mes', error.name);
+        res.status(500).json({ message: 'No se pudo cargar el período.' });
+    }
 }
 
 const obtenerRegistrosPorSemana = async (req, res) => {
